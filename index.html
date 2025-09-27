@@ -1,0 +1,862 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>弹球</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        margin: 0;
+        overflow: hidden;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif;
+        height: 100vh;
+        width: 100vw;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        position: relative;
+      }
+
+      /* 移除原有的h1和p样式，因为它们会导致重叠 */
+      h1, p {
+        display: none;
+      }
+      
+      canvas {
+        display: block;
+        background: radial-gradient(circle at center, #1a1a2e, #16213e);
+        width: 100%;
+        height: 100%;
+      }
+      
+      .instructions {
+         position: absolute;
+         bottom: 20px;
+         left: 20px;
+         color: rgba(255, 255, 255, 0.8);
+         font-size: 14px;
+         text-shadow: 0 0 5px rgba(0, 0, 0, 0.5);
+         z-index: 10;
+       }
+       
+       .game-overlay {
+         position: fixed;
+         top: 0;
+         left: 0;
+         width: 100%;
+         height: 100%;
+         background: rgba(0, 0, 0, 0.85);
+         display: flex;
+         justify-content: center;
+         align-items: center;
+         z-index: 1000;
+         backdrop-filter: blur(15px);
+         -webkit-backdrop-filter: blur(15px);
+       }
+       
+       .game-panel {
+         background: linear-gradient(145deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.05));
+         border-radius: 24px;
+         padding: 2rem;
+         text-align: center;
+         color: white;
+         box-shadow: 
+           0 8px 32px rgba(0, 0, 0, 0.3),
+           inset 0 1px 0 rgba(255, 255, 255, 0.2);
+         border: 1px solid rgba(255, 255, 255, 0.18);
+         max-width: 420px;
+         width: 90%;
+         min-width: 300px;
+         backdrop-filter: blur(20px);
+         -webkit-backdrop-filter: blur(20px);
+         transform: scale(0.9);
+         animation: panelAppear 0.3s ease-out forwards;
+       }
+
+       @keyframes panelAppear {
+         to {
+           transform: scale(1);
+         }
+       }
+       
+       .game-title {
+         font-size: clamp(1.8rem, 5vw, 2.8rem);
+         margin-bottom: 1.5rem;
+         font-weight: 700;
+         text-shadow: 0 0 30px rgba(255, 255, 255, 0.3);
+         background: linear-gradient(45deg, #ff6b6b, #4ecdc4, #45b7d1, #f093fb);
+         background-size: 300% 300%;
+         -webkit-background-clip: text;
+         -webkit-text-fill-color: transparent;
+         background-clip: text;
+         animation: gradientShift 4s ease-in-out infinite;
+         line-height: 1.2;
+       }
+       
+       @keyframes gradientShift {
+         0%, 100% { background-position: 0% 50%; }
+         25% { background-position: 100% 0%; }
+         50% { background-position: 100% 100%; }
+         75% { background-position: 0% 100%; }
+       }
+       
+       .game-button {
+         background: linear-gradient(135deg, #667eea, #764ba2, #f093fb);
+         background-size: 200% 200%;
+         border: none;
+         color: white;
+         padding: 0.875rem 2rem;
+         font-size: clamp(0.9rem, 2.5vw, 1.1rem);
+         border-radius: 50px;
+         cursor: pointer;
+         margin: 0.5rem;
+         transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+         box-shadow: 
+           0 4px 15px rgba(102, 126, 234, 0.4),
+           0 2px 4px rgba(0, 0, 0, 0.1);
+         font-weight: 600;
+         text-transform: none;
+         letter-spacing: 0.5px;
+         position: relative;
+         overflow: hidden;
+         min-width: 140px;
+         animation: buttonGradient 3s ease-in-out infinite;
+       }
+
+       @keyframes buttonGradient {
+         0%, 100% { background-position: 0% 50%; }
+         50% { background-position: 100% 50%; }
+       }
+       
+       .game-button:hover {
+         transform: translateY(-2px) scale(1.02);
+         box-shadow: 
+           0 8px 25px rgba(102, 126, 234, 0.6),
+           0 4px 8px rgba(0, 0, 0, 0.15);
+         animation-duration: 1.5s;
+       }
+       
+       .game-button:active {
+         transform: translateY(0) scale(0.98);
+         transition-duration: 0.1s;
+       }
+       
+
+       
+       .game-stats {
+         display: grid;
+         grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+         gap: 1rem;
+         margin: 1.5rem 0;
+       }
+       
+       .stat-item {
+         text-align: center;
+         padding: 0.75rem;
+         background: rgba(255, 255, 255, 0.08);
+         border-radius: 12px;
+         border: 1px solid rgba(255, 255, 255, 0.1);
+       }
+       
+       .stat-value {
+         font-size: clamp(1.5rem, 4vw, 2rem);
+         font-weight: 700;
+         color: #4ecdc4;
+         text-shadow: 0 0 15px rgba(78, 205, 196, 0.6);
+         display: block;
+         margin-bottom: 0.25rem;
+       }
+       
+       .stat-label {
+         font-size: clamp(0.75rem, 2vw, 0.9rem);
+         color: rgba(255, 255, 255, 0.8);
+         font-weight: 500;
+       }
+       
+       .hidden {
+         display: none !important;
+       }
+       
+       .game-hud {
+         position: fixed;
+         top: 1rem;
+         left: 1rem;
+         background: linear-gradient(145deg, rgba(0, 0, 0, 0.8), rgba(0, 0, 0, 0.6));
+         padding: 0.875rem 1.25rem;
+         border-radius: 16px;
+         color: white;
+         font-size: clamp(0.875rem, 2.5vw, 1rem);
+         backdrop-filter: blur(20px);
+         border: 1px solid rgba(255, 255, 255, 0.15);
+         z-index: 100;
+         box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+         font-weight: 500;
+         min-width: 120px;
+       }
+
+       .game-hud > div {
+         margin: 0.25rem 0;
+         display: flex;
+         justify-content: space-between;
+         align-items: center;
+       }
+
+       .game-hud span {
+         color: #4ecdc4;
+         font-weight: 600;
+         margin-left: 0.5rem;
+       }
+       
+       .pause-button {
+         position: fixed;
+         top: 1rem;
+         right: 1rem;
+         background: linear-gradient(145deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.1));
+         border: 1px solid rgba(255, 255, 255, 0.2);
+         color: white;
+         padding: 0.75rem 1rem;
+         border-radius: 12px;
+         cursor: pointer;
+         font-size: clamp(0.8rem, 2vw, 0.9rem);
+         backdrop-filter: blur(20px);
+         transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+         z-index: 100;
+         font-weight: 500;
+         box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+       }
+       
+       .pause-button:hover {
+         background: linear-gradient(145deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.15));
+         transform: translateY(-1px) scale(1.02);
+         box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+       }
+
+       .instructions {
+         position: fixed;
+         bottom: 0.5rem;
+         left: 50%;
+         transform: translateX(-50%);
+         color: rgba(255, 255, 255, 0.7);
+         font-size: clamp(0.7rem, 1.8vw, 0.8rem);
+         text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+         z-index: 50;
+         background: rgba(0, 0, 0, 0.3);
+         padding: 0.4rem 0.8rem;
+         border-radius: 8px;
+         backdrop-filter: blur(8px);
+         text-align: center;
+         font-weight: 400;
+         line-height: 1.2;
+         max-width: 80%;
+         pointer-events: none;
+       }
+
+       /* 响应式设计 */
+       @media (max-width: 768px) {
+         .game-panel {
+           padding: 1.5rem;
+           margin: 1rem;
+           max-width: none;
+           width: calc(100% - 2rem);
+         }
+
+         .game-hud {
+           font-size: 0.8rem;
+           padding: 0.75rem 1rem;
+         }
+
+         .instructions {
+           font-size: 0.65rem;
+           padding: 0.3rem 0.6rem;
+         }
+       }
+
+       @media (max-width: 480px) {
+         .game-panel {
+           padding: 1.25rem;
+         }
+
+         .game-stats {
+           grid-template-columns: repeat(3, 1fr);
+           gap: 0.75rem;
+         }
+
+         .stat-item {
+           padding: 0.5rem;
+         }
+       }
+    </style>
+  </head>
+
+  <body>
+    <!-- 开始界面 -->
+    <div id="startScreen" class="game-overlay">
+      <div class="game-panel">
+        <h1 class="game-title">恶魔圆圈</h1>
+        <p style="font-size: 1.2rem; margin-bottom: 30px; color: rgba(255, 255, 255, 0.9);">
+          控制恶魔圆圈吞噬所有弹球！
+        </p>
+        <button class="game-button" onclick="startGame()">开始游戏</button>
+        <div style="margin-top: 30px; font-size: 0.9rem; color: rgba(255, 255, 255, 0.7);">
+          <p>🎮 使用鼠标控制恶魔圆圈</p>
+          <p>⚡ 按空格键切换跟随模式</p>
+          <p>🎯 吞噬所有弹球获得胜利</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 游戏结束界面 -->
+    <div id="gameOverScreen" class="game-overlay hidden">
+      <div class="game-panel">
+        <h1 class="game-title">游戏结束</h1>
+        
+        <div class="game-stats">
+          <div class="stat-item">
+            <div class="stat-value" id="ballsEaten">0</div>
+            <div class="stat-label">吞噬球数</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-value" id="gameTime">0</div>
+            <div class="stat-label">游戏时长</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-value" id="devilSize">20</div>
+            <div class="stat-label">恶魔大小</div>
+          </div>
+        </div>
+        <div>
+          <button class="game-button" onclick="restartGame()">重新开始</button>
+          <button class="game-button" onclick="backToMenu()">返回主菜单</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 游戏界面 -->
+    <div id="gameScreen" class="hidden">
+      <div class="game-hud">
+       <div>球数: <span id="ballCount">25</span></div>
+       <div>大小: <span id="evilSize">10</span></div>
+     </div>
+      <button class="pause-button" onclick="pauseGame()">暂停</button>
+      <canvas></canvas>
+      <div class="instructions">
+        使用鼠标控制恶魔圆圈捕捉弹球<br>
+        按空格键切换跟随模式（平滑/瞬时）
+      </div>
+    </div>
+
+    <!-- 暂停界面 -->
+    <div id="pauseScreen" class="game-overlay hidden">
+      <div class="game-panel">
+        <h1 class="game-title">游戏暂停</h1>
+        <div>
+          <button class="game-button" onclick="resumeGame()">继续游戏</button>
+          <button class="game-button" onclick="restartGame()">重新开始</button>
+          <button class="game-button" onclick="backToMenu()">返回主菜单</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const BALLS_COUNT = 25;
+      const BALL_SIZE_MIN = 10;
+      const BALL_SIZE_MAX = 20;
+      const BALL_SPEED_MAX = 7;
+
+      class Shape {
+        constructor(x, y, velX, velY, exists) {
+          this.x = x;
+          this.y = y;
+          this.velX = velX;
+          this.velY = velY;
+          this.exists = exists;
+        }
+      }
+
+      class Ball extends Shape {
+        constructor(x, y, velX, velY, color, size, exists) {
+          super(x, y, velX, velY, exists);
+
+          this.color = color;
+          this.size = size;
+        }
+
+        draw() {
+          ctx.beginPath();
+          ctx.fillStyle = this.color;
+          ctx.arc(this.x, this.y, this.size, 0, 2 * Math.PI);
+          ctx.fill();
+        }
+
+        update() {
+          if (this.x + this.size >= width) {
+            this.velX = -this.velX;
+          }
+
+          if (this.x - this.size <= 0) {
+            this.velX = -this.velX;
+          }
+
+          if (this.y + this.size >= height) {
+            this.velY = -this.velY;
+          }
+
+          if (this.y - this.size <= 0) {
+            this.velY = -this.velY;
+          }
+
+          this.x += this.velX;
+          this.y += this.velY;
+        }
+
+        collisionDetect() {
+          for (let j = 0; j < balls.length; j++) {
+            if (!(this === balls[j])) {
+              const dx = this.x - balls[j].x;
+              const dy = this.y - balls[j].y;
+              const distance = Math.sqrt(dx * dx + dy * dy);
+
+              if (distance < this.size + balls[j].size && balls[j].exists) {
+                balls[j].color = this.color = randomColor();
+              }
+            }
+          }
+        }
+      }
+
+      class EvilCircle extends Shape {
+        constructor(x, y, exists) {
+          super(x, y, exists);
+
+          this.color = "#ff4444";
+          this.size = 30;
+          this.targetX = x;
+          this.targetY = y;
+          this.smoothness = 0.3; // 提高跟随速度
+          this.pulsePhase = 0;
+          this.followMode = 'smooth'; // 'instant' 或 'smooth'
+          this.setControls();
+        }
+
+        draw() {
+          // 脉动效果
+          this.pulsePhase += 0.1;
+          const pulseSize = this.size + Math.sin(this.pulsePhase) * 5;
+          
+          // 外层发光效果
+          const glowGradient = ctx.createRadialGradient(
+            this.x, this.y, 0,
+            this.x, this.y, pulseSize * 2
+          );
+          glowGradient.addColorStop(0, this.color + 'AA');
+          glowGradient.addColorStop(0.5, this.color + '44');
+          glowGradient.addColorStop(1, 'transparent');
+          
+          ctx.fillStyle = glowGradient;
+          ctx.beginPath();
+          ctx.arc(this.x, this.y, pulseSize * 2, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 主体圆圈
+          ctx.fillStyle = this.color;
+          ctx.beginPath();
+          ctx.arc(this.x, this.y, pulseSize, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 内圈效果
+          ctx.fillStyle = 'rgba(255, 100, 100, 0.8)';
+          ctx.beginPath();
+          ctx.arc(this.x, this.y, pulseSize * 0.7, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 中心点
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(this.x, this.y, pulseSize * 0.2, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 恶魔圈的"牙齿"效果
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 3;
+          for (let i = 0; i < 8; i++) {
+            const angle = (i / 8) * Math.PI * 2 + this.pulsePhase * 0.5;
+            const startX = this.x + Math.cos(angle) * pulseSize * 0.8;
+            const startY = this.y + Math.sin(angle) * pulseSize * 0.8;
+            const endX = this.x + Math.cos(angle) * pulseSize * 1.2;
+            const endY = this.y + Math.sin(angle) * pulseSize * 1.2;
+            
+            ctx.beginPath();
+            ctx.moveTo(startX, startY);
+            ctx.lineTo(endX, endY);
+            ctx.stroke();
+          }
+        }
+
+        update() {
+          if (this.followMode === 'instant') {
+            // 即时跟随模式 - 最高精度
+            this.x = this.targetX;
+            this.y = this.targetY;
+          } else {
+            // 平滑跟随模式 - 提高精度
+            const distance = Math.sqrt((this.targetX - this.x) ** 2 + (this.targetY - this.y) ** 2);
+            
+            // 根据距离动态调整跟随速度
+            let dynamicSmoothness = this.smoothness;
+            if (distance > 100) {
+              dynamicSmoothness = 0.8; // 距离远时快速跟随
+            } else if (distance > 50) {
+              dynamicSmoothness = 0.6; // 中等距离
+            } else if (distance > 20) {
+              dynamicSmoothness = 0.4; // 近距离
+            }
+            
+            this.x += (this.targetX - this.x) * dynamicSmoothness;
+            this.y += (this.targetY - this.y) * dynamicSmoothness;
+          }
+          
+          this.checkBounds();
+        }
+
+        checkBounds() {
+          if (this.x + this.size >= width) {
+            this.x = width - this.size;
+            this.targetX = this.x;
+          }
+
+          if (this.x - this.size <= 0) {
+            this.x = this.size;
+            this.targetX = this.x;
+          }
+
+          if (this.y + this.size >= height) {
+            this.y = height - this.size;
+            this.targetY = this.y;
+          }
+
+          if (this.y - this.size <= 0) {
+            this.y = this.size;
+            this.targetY = this.y;
+          }
+        }
+
+        setControls() {
+          // 鼠标移动控制 - 高精度
+          canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            // 考虑画布的缩放比例，提高精度
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            
+            this.targetX = (e.clientX - rect.left) * scaleX;
+            this.targetY = (e.clientY - rect.top) * scaleY;
+          });
+          
+          // 键盘切换跟随模式
+          window.addEventListener('keydown', (e) => {
+            if (e.key === ' ' || e.key === 'Spacebar') {
+              this.followMode = this.followMode === 'smooth' ? 'instant' : 'smooth';
+              // 显示模式切换提示
+              this.showModeSwitch();
+            }
+          });
+          
+          // 隐藏鼠标光标
+          canvas.style.cursor = 'none';
+        }
+        
+        showModeSwitch() {
+          // 在画布上显示模式切换提示
+          const modeText = this.followMode === 'instant' ? '即时跟随模式' : '平滑跟随模式';
+          
+          // 创建临时显示元素
+          const modeDisplay = document.createElement('div');
+          modeDisplay.textContent = modeText;
+          modeDisplay.style.cssText = `
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 5px;
+            font-size: 18px;
+            z-index: 1000;
+            pointer-events: none;
+          `;
+          
+          document.body.appendChild(modeDisplay);
+          
+          // 2秒后移除提示
+          setTimeout(() => {
+            document.body.removeChild(modeDisplay);
+          }, 2000);
+        }
+
+        collisionDetect() {
+          for (let j = 0; j < balls.length; j++) {
+            if (balls[j].exists) {
+              const dx = this.x - balls[j].x;
+              const dy = this.y - balls[j].y;
+              const distance = Math.sqrt(dx * dx + dy * dy);
+
+              if (distance < this.size + balls[j].size) {
+                // 创建吃掉效果
+                this.createEatEffect(balls[j].x, balls[j].y, balls[j].color);
+                
+                balls[j].exists = false;
+                count--;
+                ballsEatenCount++;
+                
+
+                
+                // 恶魔圈变大一点点
+                this.size = Math.min(this.size + 1, 50);
+                
+                // 更新HUD
+                updateHUD();
+                
+                // 检查游戏是否结束
+                if (count <= 0) {
+                  setTimeout(() => {
+                    gameOver();
+                  }, 500); // 延迟一点显示结算界面
+                }
+              }
+            }
+          }
+        }
+        
+        createEatEffect(x, y, color) {
+          // 创建粒子爆炸效果
+          for (let i = 0; i < 8; i++) {
+            setTimeout(() => {
+              const angle = (i / 8) * Math.PI * 2;
+              const distance = Math.random() * 30 + 10;
+              const particleX = x + Math.cos(angle) * distance;
+              const particleY = y + Math.sin(angle) * distance;
+              
+              ctx.fillStyle = color;
+              ctx.globalAlpha = 0.8 - (i * 0.1);
+              ctx.beginPath();
+              ctx.arc(particleX, particleY, Math.random() * 5 + 2, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.globalAlpha = 1;
+            }, i * 30);
+          }
+        }
+      }
+
+      // 游戏状态管理
+      let gameState = 'menu'; // 'menu', 'playing', 'paused', 'gameOver'
+      let gameStartTime = 0;
+
+      let ballsEatenCount = 0;
+      let animationId = null;
+
+      const canvas = document.querySelector("canvas");
+      const ctx = canvas.getContext("2d");
+
+      const width = (canvas.width = window.innerWidth);
+      const height = (canvas.height = window.innerHeight);
+
+      const balls = [];
+      let count = 0;
+      let evilBall = null;
+
+      // 游戏控制函数
+      function startGame() {
+        gameState = 'playing';
+        gameStartTime = Date.now();
+
+        ballsEatenCount = 0;
+        count = 0;
+        
+        // 清空球数组
+        balls.length = 0;
+        
+        // 创建恶魔圆圈
+        evilBall = new EvilCircle(
+          random(0, width),
+          random(0, height),
+          true,
+        );
+        
+        // 显示游戏界面
+        document.getElementById('startScreen').classList.add('hidden');
+        document.getElementById('gameScreen').classList.remove('hidden');
+        
+        // 开始游戏循环
+        if (animationId) {
+          cancelAnimationFrame(animationId);
+        }
+        loop();
+      }
+
+      function pauseGame() {
+        if (gameState === 'playing') {
+          gameState = 'paused';
+          document.getElementById('pauseScreen').classList.remove('hidden');
+          if (animationId) {
+            cancelAnimationFrame(animationId);
+          }
+        }
+      }
+
+      function resumeGame() {
+        if (gameState === 'paused') {
+          gameState = 'playing';
+          document.getElementById('pauseScreen').classList.add('hidden');
+          loop();
+        }
+      }
+
+      function restartGame() {
+        // 隐藏所有界面
+        document.getElementById('gameOverScreen').classList.add('hidden');
+        document.getElementById('pauseScreen').classList.add('hidden');
+        
+        // 重新开始游戏
+        startGame();
+      }
+
+      function backToMenu() {
+        gameState = 'menu';
+        
+        // 停止游戏循环
+        if (animationId) {
+          cancelAnimationFrame(animationId);
+        }
+        
+        // 显示开始界面，隐藏其他界面
+        document.getElementById('startScreen').classList.remove('hidden');
+        document.getElementById('gameScreen').classList.add('hidden');
+        document.getElementById('gameOverScreen').classList.add('hidden');
+        document.getElementById('pauseScreen').classList.add('hidden');
+      }
+
+      function gameOver() {
+        gameState = 'gameOver';
+        
+        // 计算游戏时长
+        const gameTime = Math.floor((Date.now() - gameStartTime) / 1000);
+        
+        // 更新结算界面数据
+        
+        document.getElementById('ballsEaten').textContent = ballsEatenCount;
+        document.getElementById('gameTime').textContent = gameTime + 's';
+        document.getElementById('devilSize').textContent = Math.floor(evilBall.size);
+        
+        // 显示结算界面
+        document.getElementById('gameOverScreen').classList.remove('hidden');
+        
+        // 停止游戏循环
+        if (animationId) {
+          cancelAnimationFrame(animationId);
+        }
+      }
+
+      function updateHUD() {
+        
+        document.getElementById('ballCount').textContent = count;
+        document.getElementById('evilSize').textContent = Math.floor(evilBall ? evilBall.size : 20);
+      }
+
+      function random(min, max) {
+        return Math.floor(Math.random() * (max - min)) + min;
+      }
+
+      function randomColor() {
+        return (
+          "rgb(" +
+          random(0, 255) +
+          ", " +
+          random(0, 255) +
+          ", " +
+          random(0, 255) +
+          ")"
+        );
+      }
+
+      function loop() {
+        // 只在游戏进行中才运行循环
+        if (gameState !== 'playing') {
+          return;
+        }
+
+        ctx.fillStyle = "rgba(0, 0, 0, 0.25)";
+        ctx.fillRect(0, 0, width, height);
+
+        // 只在游戏开始时创建球
+        while (balls.length < BALLS_COUNT) {
+          const size = random(BALL_SIZE_MIN, BALL_SIZE_MAX);
+          const ball = new Ball(
+            random(0 + size, width - size),
+            random(0 + size, height - size),
+            random(-BALL_SPEED_MAX, BALL_SPEED_MAX),
+            random(-BALL_SPEED_MAX, BALL_SPEED_MAX),
+            randomColor(),
+            size,
+            true,
+          );
+          balls.push(ball);
+          count++;
+        }
+
+        // 更新和绘制所有球
+        for (let i = 0; i < balls.length; i++) {
+          if (balls[i].exists) {
+            balls[i].draw();
+            balls[i].update();
+            balls[i].collisionDetect();
+          }
+        }
+
+        // 更新和绘制恶魔圆圈
+        if (evilBall) {
+          evilBall.update();
+          evilBall.draw();
+          evilBall.collisionDetect();
+        }
+
+        // 更新HUD
+        updateHUD();
+
+        // 继续游戏循环
+        animationId = requestAnimationFrame(loop);
+      }
+
+      // 键盘事件监听
+      document.addEventListener('keydown', function(e) {
+        if (e.code === 'Escape') {
+          if (gameState === 'playing') {
+            pauseGame();
+          } else if (gameState === 'paused') {
+            resumeGame();
+          }
+        }
+      });
+
+      // 窗口大小改变时重新调整canvas
+      window.addEventListener('resize', function() {
+        if (gameState === 'playing') {
+          canvas.width = window.innerWidth;
+          canvas.height = window.innerHeight;
+        }
+      });
+
+      // 初始化游戏 - 显示开始界面
+      document.addEventListener('DOMContentLoaded', function() {
+        // 确保开始界面显示
+        document.getElementById('startScreen').classList.remove('hidden');
+        document.getElementById('gameScreen').classList.add('hidden');
+        document.getElementById('gameOverScreen').classList.add('hidden');
+        document.getElementById('pauseScreen').classList.add('hidden');
+      });
+    </script>
+  </body>
+</html>
